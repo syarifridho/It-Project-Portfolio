@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Proses Random Forest</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+:root{
+    --bg:#0d1117;
+    --bg-card:#161b22;
+    --bg-card-hover:#1c2230;
+    --border:#27303d;
+    --text:#e6edf3;
+    --text-dim:#8b949e;
+    --accent:#3ba9e0;
+    --accent-soft:rgba(59,169,224,0.12);
+    --ok:#3fb950;
+    --warn:#d4a72c;
+    --danger:#f85149;
+    --radius:14px;
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    margin:0;
+    padding:24px;
+    font-variant-numeric:tabular-nums;
+}
+
+.topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-bottom:28px;
+}
+
+.brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.brand-dot{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 4px var(--accent-soft);
+}
+
+.brand h1{
+    font-size:18px;
+    font-weight:600;
+    margin:0;
+    letter-spacing:0.2px;
+}
+
+.brand .sub{
+    font-size:12px;
+    color:var(--text-dim);
+    margin-top:2px;
+}
+
+.menu{
+    display:flex;
+    gap:8px;
+}
+
+.menu a{
+    text-decoration:none;
+    padding:8px 16px;
+    background:var(--bg-card);
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    border-radius:8px;
+    font-size:13px;
+    font-weight:500;
+    transition:all .15s ease;
+}
+
+.menu a.active{
+    background:var(--accent-soft);
+    border-color:var(--accent);
+    color:var(--accent);
+}
+
+.menu a:hover{
+    color:var(--text);
+    border-color:var(--accent);
+}
+
+.live-indicator{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    color:var(--text-dim);
+    padding:6px 14px;
+    background:var(--bg-card);
+    border:1px solid var(--border);
+    border-radius:20px;
+}
+
+.live-dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--ok);
+    animation:pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse{
+    0%, 100%{ opacity:1; box-shadow:0 0 0 0 rgba(63,185,80,0.5); }
+    50%{ opacity:.6; box-shadow:0 0 0 5px rgba(63,185,80,0); }
+}
+
+.panel{
+    background:var(--bg-card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:22px;
+    margin-bottom:20px;
+}
+
+.panel h2{
+    font-size:14px;
+    font-weight:600;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    margin:0 0 16px 0;
+}
+
+.panel .desc{
+    font-size:12px;
+    color:var(--text-dim);
+    margin:-8px 0 16px 0;
+}
+
+/* ===== ALUR SISTEM ===== */
+
+.alur{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:0;
+}
+
+.alur-box{
+    background:var(--bg);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:12px 28px;
+    border-radius:10px;
+    font-weight:600;
+    font-size:13px;
+    text-align:center;
+    min-width:220px;
+    transition:border-color .2s ease;
+}
+
+.alur-box:hover{
+    border-color:var(--accent);
+}
+
+.alur-box.final{
+    background:linear-gradient(135deg, rgba(63,185,80,0.15), transparent);
+    border-color:var(--ok);
+    color:var(--ok);
+}
+
+.alur-arrow{
+    font-size:18px;
+    color:var(--text-dim);
+    line-height:1;
+    margin:4px 0;
+}
+
+@media (max-width:600px){
+    .alur-box{
+        min-width:160px;
+        font-size:12px;
+        padding:10px 16px;
+    }
+}
+
+/* ===== DATA SENSOR TERBARU ===== */
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:14px;
+}
+
+.sensor-card{
+    background:var(--bg);
+    border:1px solid var(--border);
+    padding:16px;
+    border-radius:10px;
+    text-align:center;
+    transition:background .3s ease, border-color .3s ease;
+}
+
+.sensor-card.flash{
+    border-color:var(--accent);
+    background:var(--bg-card-hover);
+}
+
+.sensor-card .label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--text-dim);
+    margin-bottom:8px;
+}
+
+.sensor-card .val{
+    font-size:20px;
+    font-weight:700;
+    color:var(--accent);
+}
+
+.meta-line{
+    font-size:13px;
+    color:var(--text-dim);
+    margin-bottom:16px;
+}
+
+.meta-line b{
+    color:var(--text);
+}
+
+@media (max-width:700px){
+    .grid{ grid-template-columns:repeat(2,1fr); }
+}
+
+/* ===== FEATURE IMPORTANCE CHART ===== */
+
+.chart-wrap{
+    max-height:640px;
+}
+
+/* ===== RIWAYAT + 27 FITUR ===== */
+
+.history-card{
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:18px;
+    margin-bottom:14px;
+}
+
+.history-card summary{
+    cursor:pointer;
+    list-style:none;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+}
+
+.history-card summary::-webkit-details-marker{
+    display:none;
+}
+
+.history-head-left{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.badge-prediksi{
+    font-size:12px;
+    font-weight:600;
+    padding:4px 12px;
+    border-radius:20px;
+    background:var(--accent-soft);
+    color:var(--accent);
+    border:1px solid var(--accent);
+}
+
+.history-waktu{
+    font-size:12px;
+    color:var(--text-dim);
+}
+
+.history-mini{
+    font-size:12px;
+    color:var(--text-dim);
+    display:flex;
+    gap:14px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    margin-top:14px;
+}
+
+th, td{
+    padding:8px 10px;
+    text-align:center;
+    border-bottom:1px solid var(--border);
+}
+
+th{
+    color:var(--text-dim);
+    font-weight:500;
+    text-transform:uppercase;
+    font-size:11px;
+    letter-spacing:0.4px;
+}
+
+tbody tr:hover{
+    background:var(--bg-card-hover);
+}
+
+.last-update{
+    text-align:center;
+    font-size:12px;
+    color:var(--text-dim);
+    margin-top:8px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="topbar">
+
+    <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+            <h1>Proses Random Forest</h1>
+            <div class="sub">Detail fitur dan tingkat kepentingan model</div>
+        </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px;">
+        <div class="menu">
+            <a href="/">Dashboard</a>
+            <a href="/proses" class="active">Proses Random Forest</a>
+        </div>
+
+        <div class="live-indicator">
+            <span class="live-dot"></span>
+            <span id="liveText">Live</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- ===================================================== -->
+<!-- BAGIAN 1 — ALUR SISTEM                                 -->
+<!-- ===================================================== -->
+
+<div class="panel">
+
+<h2>Alur Sistem</h2>
+
+<div class="alur">
+
+    <div class="alur-box">Sensor IoT (ESP32)</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box">ThingSpeak</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box">16 Data Historis</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box">Feature Engineering</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box">27 Fitur</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box">Random Forest</div>
+    <div class="alur-arrow">&#9660;</div>
+
+    <div class="alur-box final">Prediksi 30 Menit</div>
+
+</div>
+
+</div>
+
+<!-- ===================================================== -->
+<!-- BAGIAN 2 — DATA SENSOR TERBARU                         -->
+<!-- ===================================================== -->
+
+<div class="panel">
+
+<h2>Data Sensor Yang Dipakai (Prediksi Terbaru)</h2>
+
+<div id="metaTerbaru" class="meta-line">Memuat data...</div>
+
+<div class="grid" id="sensorTerbaruGrid">
+
+    <div class="sensor-card" id="card-suhu">
+        <div class="label">Suhu</div>
+        <div class="val"><span id="val-suhu">--</span> &deg;C</div>
+    </div>
+
+    <div class="sensor-card" id="card-kelembapan">
+        <div class="label">Kelembapan</div>
+        <div class="val"><span id="val-kelembapan">--</span> %</div>
+    </div>
+
+    <div class="sensor-card" id="card-tekanan">
+        <div class="label">Tekanan Udara</div>
+        <div class="val"><span id="val-tekanan">--</span> hPa</div>
+    </div>
+
+    <div class="sensor-card" id="card-cahaya">
+        <div class="label">Intensitas Cahaya</div>
+        <div class="val"><span id="val-cahaya">--</span> Lux</div>
+    </div>
+
+    <div class="sensor-card" id="card-hujan">
+        <div class="label">Curah Hujan</div>
+        <div class="val"><span id="val-hujan">--</span></div>
+    </div>
+
+</div>
+
+</div>
+
+<!-- ===================================================== -->
+<!-- BAGIAN 4 — FEATURE IMPORTANCE (Bar Chart)              -->
+<!-- ===================================================== -->
+
+<div class="panel">
+
+<h2>Feature Importance Random Forest</h2>
+<div class="desc">Diambil dari model.feature_importances_, diurutkan dari yang paling berpengaruh terhadap prediksi.</div>
+
+<div class="chart-wrap">
+<canvas id="chartImportance"></canvas>
+</div>
+
+</div>
+
+<!-- ===================================================== -->
+<!-- BAGIAN 3 — RIWAYAT PROSES + 27 FITUR PER PREDIKSI      -->
+<!-- ===================================================== -->
+
+<div class="panel">
+
+<h2>Riwayat Proses Prediksi</h2>
+<div class="desc">Klik salah satu baris untuk melihat 27 fitur yang digunakan pada prediksi tersebut.</div>
+
+<div id="riwayatContainer">
+    Memuat riwayat...
+</div>
+
+<div class="last-update" id="lastUpdate"></div>
+
+</div>
+
+<script>
+
+// ============================================================
+// FEATURE IMPORTANCE (statis, atribut model — tidak perlu di-poll)
+// ============================================================
+
+Chart.defaults.color = "#8b949e";
+Chart.defaults.borderColor = "#27303d";
+Chart.defaults.font.family = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+
+const importanceLabels = {{ importance | map(attribute='fitur') | list | tojson }};
+const importanceValues = {{ importance | map(attribute='nilai') | list | tojson }};
+
+new Chart(
+document.getElementById("chartImportance"),
+{
+    type: "bar",
+    data: {
+        labels: importanceLabels,
+        datasets: [{
+            label: "Feature Importance",
+            data: importanceValues,
+            backgroundColor: "#3ba9e0",
+            borderRadius: 4
+        }]
+    },
+    options: {
+        indexAxis: "y",
+        responsive: true,
+        plugins: {
+            legend: { display: false }
+        },
+        scales: {
+            x: { beginAtZero: true, grid: { color: "#1c2230" } },
+            y: { grid: { display: false } }
+        }
+    }
+}
+);
+
+// ============================================================
+// AUTO-UPDATE TANPA RELOAD HALAMAN
+// ============================================================
+
+const REFRESH_MS = 12000; // 12 detik
+
+function flashCard(id){
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 700);
+}
+
+function renderRiwayat(data){
+
+    const container = document.getElementById("riwayatContainer");
+
+    if(!data || data.length === 0){
+        container.innerHTML = "<p style='color:var(--text-dim)'>Belum ada riwayat proses prediksi.</p>";
+        return;
+    }
+
+    container.innerHTML = "";
+
+    data.forEach((item, idx) => {
+
+        const details = document.createElement("details");
+        details.className = "history-card";
+        if(idx === 0) details.open = true;
+
+        let fiturRows = "";
+        for(const [key, value] of Object.entries(item.fitur)){
+            fiturRows += `<tr><td>${key}</td><td>${value}</td></tr>`;
+        }
+
+        details.innerHTML = `
+            <summary>
+                <div class="history-head-left">
+                    <span class="badge-prediksi">${item.prediksi}</span>
+                    <span class="history-waktu">${item.waktu}</span>
+                </div>
+                <div class="history-mini">
+                    <span>Suhu ${item.suhu}&deg;C</span>
+                    <span>Kelembapan ${item.kelembapan}%</span>
+                    <span>Tekanan ${item.tekanan} hPa</span>
+                </div>
+            </summary>
+            <table>
+                <thead>
+                    <tr><th>Nama Fitur</th><th>Nilai</th></tr>
+                </thead>
+                <tbody>
+                    ${fiturRows}
+                </tbody>
+            </table>
+        `;
+
+        container.appendChild(details);
+    });
+}
+
+let waktuTerakhir = null;
+
+async function ambilDataTerbaru(){
+
+    try{
+
+        const res = await fetch("/api/proses");
+        if(!res.ok) throw new Error("Gagal mengambil data");
+
+        const json = await res.json();
+        const terbaru = json.data_terbaru;
+
+        if(terbaru){
+
+            const dataBaru = terbaru.waktu !== waktuTerakhir;
+            waktuTerakhir = terbaru.waktu;
+
+            document.getElementById("metaTerbaru").innerHTML =
+                `<b>Waktu:</b> ${terbaru.waktu} &nbsp;|&nbsp; <b>Hasil Prediksi:</b> ${terbaru.prediksi}`;
+
+            document.getElementById("val-suhu").textContent = terbaru.suhu;
+            document.getElementById("val-kelembapan").textContent = terbaru.kelembapan;
+            document.getElementById("val-tekanan").textContent = terbaru.tekanan;
+            document.getElementById("val-cahaya").textContent = terbaru.cahaya;
+            document.getElementById("val-hujan").textContent = terbaru.hujan;
+
+            if(dataBaru){
+                flashCard("card-suhu");
+                flashCard("card-kelembapan");
+                flashCard("card-tekanan");
+                flashCard("card-cahaya");
+                flashCard("card-hujan");
+            }
+        }
+
+        renderRiwayat(json.data);
+
+        document.getElementById("lastUpdate").textContent =
+            "Terakhir diperbarui: " + new Date().toLocaleTimeString("id-ID");
+
+        document.getElementById("liveText").textContent = "Live";
+
+    }catch(err){
+
+        console.error("Auto-update gagal:", err);
+        document.getElementById("liveText").textContent = "Terputus";
+    }
+}
+
+ambilDataTerbaru();
+setInterval(ambilDataTerbaru, REFRESH_MS);
+
+</script>
+
+</body>
+</html>
