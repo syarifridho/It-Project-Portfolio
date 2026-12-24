@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Hidroponik Selada — Fuzzy Logic Mamdani</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --green:  #22c55e;
+    --blue:   #3b82f6;
+    --red:    #ef4444;
+    --yellow: #f59e0b;
+    --bg:     #0f172a;
+    --card:   #1e293b;
+    --border: #334155;
+    --text:   #e2e8f0;
+    --muted:  #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 24px;
+  }
+  h1 { font-size: 1.4rem; color: var(--green); margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 24px; }
+
+  /* Grid Layout */
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media(max-width: 900px) { .grid-4 { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Cards */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .card-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+
+  /* Metric Cards */
+  .metric-value { font-size: 2.8rem; font-weight: 700; line-height: 1; }
+  .metric-unit  { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+  .metric-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 99px;
+    font-size: 0.75rem; font-weight: 600; margin-top: 8px;
+  }
+  .badge-normal  { background: #14532d; color: var(--green); }
+  .badge-warning { background: #451a03; color: var(--yellow); }
+  .badge-danger  { background: #450a0a; color: var(--red); }
+
+  .ph-color  { color: var(--blue); }
+  .tds-color { color: var(--green); }
+
+  /* Relay Status */
+  .relay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .relay-item {
+    display: flex; align-items: center; gap: 10px;
+    background: #0f172a; border-radius: 8px; padding: 12px;
+  }
+  .relay-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #334155; flex-shrink: 0; transition: all 0.3s;
+  }
+  .relay-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .relay-label { font-size: 0.82rem; }
+  .relay-status { font-size: 0.75rem; color: var(--muted); }
+
+  /* Fuzzy Result */
+  .fuzzy-decision {
+    background: #0f172a; border-radius: 8px; padding: 14px;
+    font-size: 0.9rem; border-left: 3px solid var(--green);
+    margin-bottom: 12px; line-height: 1.6;
+  }
+  .fuzzy-row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; font-size: 0.85rem; }
+  .fuzzy-row span:first-child { color: var(--muted); }
+  .fuzzy-row span:last-child  { font-weight: 600; }
+
+  /* Chart */
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* Table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .data-table th { color: var(--muted); font-weight: 500; padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 8px 10px; border-bottom: 1px solid #1e293b; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: #263044; }
+  .tbl-scroll { max-height: 240px; overflow-y: auto; }
+
+  /* Connection Badge */
+  .conn-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.78rem; padding: 4px 12px; border-radius: 99px;
+    background: #134e4a; color: #6ee7b7; float: right;
+  }
+  .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Test Form */
+  .test-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .test-form label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  .test-form input {
+    width: 100px; padding: 8px 10px; background: #0f172a;
+    border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 0.9rem;
+  }
+  .btn {
+    padding: 8px 18px; background: var(--green); color: #000;
+    border: none; border-radius: 6px; font-weight: 700;
+    cursor: pointer; font-size: 0.85rem;
+  }
+  .btn:hover { opacity: 0.85; }
+  .test-result { margin-top: 12px; background: #0f172a; border-radius: 8px; padding: 12px; font-size: 0.82rem; display: none; }
+
+  /* Timestamp */
+  #last-update { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+  <h1>🌿 Dashboard Hidroponik Selada</h1>
+  <span class="conn-badge"><span class="conn-dot"></span>Live Monitoring</span>
+</div>
+<p class="subtitle">Sistem Kontrol Nutrisi IoT — Fuzzy Logic Mamdani | ESP32 ↔ Flask Server</p>
+<div id="last-update">Menunggu data dari ESP32...</div>
+
+<!-- Metric Cards -->
+<div class="grid-4">
+  <div class="card">
+    <div class="card-title">pH Larutan</div>
+    <div class="metric-value ph-color" id="val-ph">—</div>
+    <div class="metric-unit">pH Units</div>
+    <div id="badge-ph" class="metric-badge badge-normal">Normal</div>
+  </div>
+  <div class="card">
+    <div class="card-title">TDS Nutrisi</div>
+    <div class="metric-value tds-color" id="val-tds">—</div>
+    <div class="metric-unit">ppm (mg/L)</div>
+    <div id="badge-tds" class="metric-badge badge-normal">Normal</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Durasi Pompa (Fuzzy)</div>
+    <div class="metric-value" id="val-durasi" style="color:#f59e0b">—</div>
+    <div class="metric-unit">detik (crisp value)</div>
+    <div id="badge-keputusan" class="metric-badge badge-normal">—</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Data Terkumpul</div>
+    <div class="metric-value" id="val-count" style="color:#a78bfa">0</div>
+    <div class="metric-unit">pembacaan total</div>
+    <div class="metric-badge" style="background:#2e1065;color:#c4b5fd">Historis</div>
+  </div>
+</div>
+
+<!-- Charts + Fuzzy Result -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Grafik pH Real-Time</div>
+    <div class="chart-wrap"><canvas id="chart-ph"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Grafik TDS Real-Time</div>
+    <div class="chart-wrap"><canvas id="chart-tds"></canvas></div>
+  </div>
+</div>
+
+<!-- Relay Status + Fuzzy Decision -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px">Status Relay & Aktuator</div>
+    <div class="relay-grid">
+      <div class="relay-item">
+        <div class="relay-dot" id="dot-relay-a"></div>
+        <div>
+          <div class="relay-label">Pompa A (Nutrisi AB Mix)</div>
+          <div class="relay-status" id="status-relay-a">GPIO 26 — MATI</div>
+        </div>
+      </div>
+      <div class="relay-item">
+        <div class="relay-dot" id="dot-relay-b"></div>
+        <div>
+          <div class="relay-label">Pompa B (Air)</div>
+          <div class="relay-status" id="status-relay-b">GPIO 27 — MATI</div>
+        </div>
+      </div>
+      <div class="relay-item">
+        <div class="relay-dot" id="dot-relay-phdn"></div>
+        <div>
+          <div class="relay-label">Pompa pH Down</div>
+          <div class="relay-status" id="status-relay-phdn">GPIO 14 — MATI</div>
+        </div>
+      </div>
+      <div class="relay-item">
+        <div class="relay-dot" id="dot-relay-spare"></div>
+        <div>
+          <div class="relay-label">Relay Cadangan</div>
+          <div class="relay-status">GPIO 12 — STANDBY</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="margin-bottom:14px">Hasil Inferensi Fuzzy Mamdani</div>
+    <div class="fuzzy-decision" id="fuzzy-decision">Menunggu data sensor...</div>
+    <div class="fuzzy-row">
+      <span>Status pH</span>
+      <span id="fuzzy-ph-status">—</span>
+    </div>
+    <div class="fuzzy-row">
+      <span>Status TDS</span>
+      <span id="fuzzy-tds-status">—</span>
+    </div>
+    <div class="fuzzy-row">
+      <span>Durasi Pompa A</span>
+      <span id="fuzzy-dur-a">— ms</span>
+    </div>
+    <div class="fuzzy-row">
+      <span>Durasi Pompa pH Down</span>
+      <span id="fuzzy-dur-phdn">— ms</span>
+    </div>
+    <div class="fuzzy-row">
+      <span>Crisp Value Output</span>
+      <span id="fuzzy-crisp">— detik</span>
+    </div>
+  </div>
+</div>
+
+<!-- History Table -->
+<div class="card" style="margin-bottom: 20px;">
+  <div class="card-title" style="margin-bottom:14px">Riwayat Data Sensor</div>
+  <div class="tbl-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>pH</th>
+          <th>Status pH</th>
+          <th>TDS (ppm)</th>
+          <th>Status TDS</th>
+          <th>Keputusan Fuzzy</th>
+          <th>Durasi (ms)</th>
+        </tr>
+      </thead>
+      <tbody id="history-tbody">
+        <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">Belum ada data...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Fuzzy Test Tool -->
+<div class="card">
+  <div class="card-title" style="margin-bottom:14px">🧪 Uji Fuzzy Logic Manual</div>
+  <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">
+    Masukkan nilai pH dan TDS secara manual untuk melihat hasil inferensi fuzzy tanpa perlu hardware.
+  </p>
+  <div class="test-form">
+    <div>
+      <label>Nilai pH</label>
+      <input type="number" id="test-ph" value="5.8" step="0.1" min="0" max="14">
+    </div>
+    <div>
+      <label>Nilai TDS (ppm)</label>
+      <input type="number" id="test-tds" value="650" step="10" min="0" max="2000">
+    </div>
+    <button class="btn" onclick="testFuzzy()">Jalankan Fuzzy</button>
+  </div>
+  <div class="test-result" id="test-result"></div>
+</div>
+
+<script>
+// ─── Chart Setup ─────────────────────────────────────────────
+const MAX_POINTS = 30;
+const labels = [];
+const phData  = [];
+const tdsData = [];
+
+function makeChart(id, label, color, min, max) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label, data: id === 'chart-ph' ? phData : tdsData,
+        borderColor: color, backgroundColor: color + '20',
+        tension: 0.4, fill: true, pointRadius: 2,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#64748b', maxTicksLimit: 6 }, grid: { color: '#1e293b' } },
+        y: { min, max, ticks: { color: '#64748b' }, grid: { color: '#1e293b' } }
+      }
+    }
+  });
+}
+
+const chartPH  = makeChart('chart-ph',  'pH', '#3b82f6', 4, 9);
+const chartTDS = makeChart('chart-tds', 'TDS (ppm)', '#22c55e', 0, 2000);
+
+// ─── Badge Helper ─────────────────────────────────────────────
+function badgeClass(status) {
+  if (status === 'Normal') return 'badge-normal';
+  if (['Asam','Basa','Tinggi'].includes(status)) return 'badge-danger';
+  return 'badge-warning';
+}
+
+function relayState(active, label) {
+  const dot = document.getElementById(`dot-relay-${label}`);
+  const txt = document.getElementById(`status-relay-${label}`);
+  if (active) {
+    dot.classList.add('active');
+    if (txt) txt.textContent = `GPIO ${label==='a'?26:label==='b'?27:14} — AKTIF`;
+  } else {
+    dot.classList.remove('active');
+    if (txt) txt.textContent = `GPIO ${label==='a'?26:label==='b'?27:14} — MATI`;
+  }
+}
+
+// ─── Fetch & Update ───────────────────────────────────────────
+async function updateDashboard() {
+  try {
+    const res = await fetch('/api/status');
+    const d   = await res.json();
+
+    const s = d.sensor;
+    const f = d.fuzzy;
+
+    // Metric values
+    document.getElementById('val-ph').textContent  = s.ph?.toFixed(2) ?? '—';
+    document.getElementById('val-tds').textContent = s.tds?.toFixed(0) ?? '—';
+    document.getElementById('val-durasi').textContent = f.crispvalue?.toFixed(1) ?? '—';
+    document.getElementById('val-count').textContent  = d.history_count ?? 0;
+
+    // Badges
+    const bph  = document.getElementById('badge-ph');
+    const btds = document.getElementById('badge-tds');
+    bph.textContent  = f.status_ph;
+    btds.textContent = f.status_tds;
+    bph.className    = `metric-badge ${badgeClass(f.status_ph)}`;
+    btds.className   = `metric-badge ${badgeClass(f.status_tds)}`;
+
+    document.getElementById('badge-keputusan').textContent = f.crispvalue ? `${f.crispvalue}s` : 'OK';
+
+    // Fuzzy panel
+    document.getElementById('fuzzy-decision').textContent  = f.keputusan || '—';
+    document.getElementById('fuzzy-ph-status').textContent  = f.status_ph || '—';
+    document.getElementById('fuzzy-tds-status').textContent = f.status_tds || '—';
+    document.getElementById('fuzzy-dur-a').textContent      = `${f.durasi_pompa_a_ms ?? 0} ms`;
+    document.getElementById('fuzzy-dur-phdn').textContent   = `${f.durasi_pompa_phdn_ms ?? 0} ms`;
+    document.getElementById('fuzzy-crisp').textContent      = `${f.crispvalue ?? 0} detik`;
+
+    // Relay indicators
+    relayState(s.relay_a,    'a');
+    relayState(s.relay_b,    'b');
+    relayState(s.relay_phdn, 'phdn');
+
+    // Charts
+    const t = new Date(s.timestamp).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    labels.push(t);
+    phData.push(s.ph);
+    tdsData.push(s.tds);
+    if (labels.length > MAX_POINTS) { labels.shift(); phData.shift(); tdsData.shift(); }
+    chartPH.update();
+    chartTDS.update();
+
+    document.getElementById('last-update').textContent = `Update terakhir: ${new Date().toLocaleTimeString('id-ID')}`;
+
+  } catch (e) {
+    document.getElementById('last-update').textContent = `⚠ Server tidak terhubung (${new Date().toLocaleTimeString('id-ID')})`;
+  }
+}
+
+async function updateHistory() {
+  try {
+    const res = await fetch('/api/history');
+    const rows = await res.json();
+    const tbody = document.getElementById('history-tbody');
+
+    if (!rows.length) return;
+
+    tbody.innerHTML = rows.slice().reverse().map(r => {
+      const phClass  = r.status_ph  === 'Normal' ? 'color:#22c55e' : 'color:#ef4444';
+      const tdsClass = r.status_tds === 'Normal' ? 'color:#22c55e' : 'color:#f59e0b';
+      const t = new Date(r.timestamp).toLocaleTimeString('id-ID');
+      return `<tr>
+        <td style="color:var(--muted)">${t}</td>
+        <td><b>${r.ph}</b></td>
+        <td style="${phClass}">${r.status_ph}</td>
+        <td><b>${r.tds}</b></td>
+        <td style="${tdsClass}">${r.status_tds}</td>
+        <td>${r.keputusan}</td>
+        <td>${r.durasi_ms} ms</td>
+      </tr>`;
+    }).join('');
+  } catch(e) {}
+}
+
+// ─── Test Fuzzy ───────────────────────────────────────────────
+async function testFuzzy() {
+  const ph  = parseFloat(document.getElementById('test-ph').value);
+  const tds = parseFloat(document.getElementById('test-tds').value);
+  const el  = document.getElementById('test-result');
+  el.style.display = 'block';
+  el.innerHTML = '⏳ Menghitung...';
+
+  try {
+    const res = await fetch('/api/fuzzy/test', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ph, tds})
+    });
+    const r = await res.json();
+    el.innerHTML = `
+      <b>🔬 Hasil Inferensi Fuzzy Mamdani</b><br><br>
+      Input pH: <b>${ph}</b> → Status: <b style="color:#3b82f6">${r.status_ph}</b><br>
+      Input TDS: <b>${tds} ppm</b> → Status: <b style="color:#22c55e">${r.status_tds}</b><br><br>
+      Keputusan: <b style="color:#f59e0b">${r.keputusan}</b><br>
+      Crisp Output: <b>${r.crispvalue} detik</b><br>
+      Durasi Pompa A: <b>${r.durasi_pompa_a_ms} ms</b><br>
+      Durasi Pompa pH Down: <b>${r.durasi_pompa_phdn_ms} ms</b>
+    `;
+  } catch(e) {
+    el.innerHTML = `❌ Error: ${e.message}`;
+  }
+}
+
+// ─── Auto-refresh ─────────────────────────────────────────────
+updateDashboard();
+updateHistory();
+setInterval(updateDashboard, 3000);
+setInterval(updateHistory,   5000);
+</script>
+</body>
+</html>
